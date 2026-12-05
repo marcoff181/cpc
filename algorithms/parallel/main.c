@@ -12,12 +12,6 @@
 
 #define HASH_SEED 37 // TODO: move to caller
 
-typedef struct {
-  Long coupons;
-  double estimate;
-  double preload_seconds;
-  double sketch_seconds;
-} RunResult;
 
 struct timespec monotonic_now(void) {
   struct timespec timestamp;
@@ -41,27 +35,38 @@ int main(int argc, char **argv) {
   MPI_Comm_size(MPI_COMM_WORLD, &world_size);
   MPI_Comm_rank(MPI_COMM_WORLD, &rank);
 
-  if (argc < 6 || argc > 7) {
-    fprintf(stderr,
-            "Usage: %s <lgK> <unique_count> <total_count> <warmup_runs> "
-            "<measurement_runs> \n",
-            argv[0]);
-    return EXIT_FAILURE;
+  if (argc != 6) {
+    if (rank == 0) {
+      fprintf(stderr,
+        "Usage: %s <total_count> <unique_count> <lgK> <warmup_runs> "
+        "<measurement_runs> \n",
+        argv[0]);
+    }
+    MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
   }
 
   // parse argv
-  long lgK = strtol(argv[1], NULL, 10);
-  long K = 1 << lgK;
+  long total = strtol(argv[1], NULL, 10);
   long unique = strtol(argv[2], NULL, 10);
-  long total = strtol(argv[3], NULL, 10);
+  long lgK = strtol(argv[3], NULL, 10);
+  long warmup = strtol(argv[4], NULL, 10);
+  long measure = strtol(argv[5], NULL, 10);
 
   // validate arguments
+  if (total <= 0 || unique <= 0 || warmup < 0 || measure <= 0) {
+    if (rank == 0) fprintf(stderr, "Error: make sure total_count, unique, and measure > 0, and warmup >= 0\n");
+    MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
+  }
+  if (unique > total) {
+    if (rank == 0) fprintf(stderr, "Error: more unique items than total\n");
+    MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
+  }
   if (lgK < 4 || lgK > 26) {
-    fprintf(stderr, "Error: lgK must be an integer between 4 and 26\n");
-    return EXIT_FAILURE;
+    if (rank == 0) fprintf(stderr, "Error: lgK must be an integer between 4 and 26\n");
+    MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
   }
 
-  RunResult result;
+  long K = 1 << lgK;
 
   fm85Init();
   FM85 *sketch = fm85Make(lgK);
@@ -78,7 +83,6 @@ int main(int argc, char **argv) {
 
   // get bitmap matrix (K rows, where a row is a U64)
   U64 *local = bitMatrixOfSketch(sketch);
-  fm85Free(sketch);
 
   U64 *merged = NULL;
   if (rank == 0)
@@ -98,24 +102,21 @@ int main(int argc, char **argv) {
     double estimate = getIconEstimate(lgK, coupons);
     struct timespec estimated = monotonic_now();
 
-    result.coupons = sketch->numCoupons;
-    result.estimate = estimate;
-    // result.preload_seconds = elapsed_seconds(start, loaded);
-    // result.sketch_seconds = elapsed_seconds(loaded, estimated);
-    //
-    printf("Input:    %s\n", argv[1]);
-    printf("lgK:      %ld\n", lgK);
+    printf("Input:\n");
+    printf("  total count:  %ld\n", total);
+    printf("  unique count: %ld\n", unique);
+    printf("  lgK:          %ld\n", lgK);
+    printf("  warmup runs:  %ld\n", warmup);
+    printf("  measurements: %ld\n", measure);
 
-    printf("Coupons:  %" PRId64 "\n", result.coupons);
-    printf("Estimate: %lf\n", result.estimate);
-    // if (preload) {
-    //   printf("Preload time: %.9f s\n", result.preload_seconds);
-    //   printf("Sketch time:  %.9f s\n", result.sketch_seconds);
-    // } else {
-    //   // printf("End-to-end time: %.9f s\n", end_to_end_seconds);
-    // }
+    printf("Coupons:  %" PRId64 "\n", coupons);
+    printf("Estimate: %lf\n", estimate);
     // TODO: print all input parameters here + result and decide on a format
   }
 
+  fm85Free(sketch);
+  free(local);
+  if (rank == 0) free(merged);
   MPI_Finalize();
+  return 0;
 }
