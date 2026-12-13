@@ -34,7 +34,7 @@ exp-gen exp: build
 [group('cluster')]
 cls-init: && init
     module purge
-    module load OpenMPI/4.1.5-GCC-12.3.0
+    module load OpenMPI/5.0.3-GCC-13.3.0  
     module load Python/3.12.3-GCCcore-13.3.0
 
 # opens a watch command that monitors job submission status
