@@ -8,7 +8,7 @@ bin_dir = "build/algorithms"
 N        = "hpc_exp_n{select}_{mpiprocs}x{ompthreads}"   
 j        = "oe"
 q        = "shortHPC4DS"
-l = "walltime=10:00,mem=32gb,select={select}:ncpus={ncpus}:mpiprocs={mpiprocs}:ompthreads={ompthreads},place={place}"
+l = "walltime=10:00,select={select}:ncpus={ncpus}:mpiprocs={mpiprocs}:ompthreads={ompthreads}:mem=32gb,place={place}"
 
 [pbs.product] #the pbs lines that we want to test with multiple options 
 select    = [1, 2, 4, 8]  # PBS chunks
@@ -19,16 +19,16 @@ place = ["scatter" , "pack"] #, "pack:excl", "scatter:excl"
 [pbs.derive]
 ncpus = "mpiprocs * ompthreads"
 np    = "select * mpiprocs"          # total MPI ranks, used in mpirun -np
-cores = "select * ncpus"
 
 [init]              
 commands = [
     "set -euo pipefail", # flags that make bash exit for certain errors instead of silently continuing. TODO: check if interferes with module load 
-    "module load mpi/openmpi gcc",
+    "module load OpenMPI/4.1.5-GCC-12.3.0",
+    "echo 'parametri'" #TODO
 ]
 
 [mpirun.product] # expanded inside each job
-algo            = ["parallel"]
+algo            = ["parallel"] #,"hybrid"
 lg_n_items      = [10, 11]
 lg_unique_items = [9]                # TODO: could be a fraction of n_items
 lg_k            = [10, 12]

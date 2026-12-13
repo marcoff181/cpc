@@ -1,6 +1,10 @@
 init:
     cmake -B build
 
+# loads correct python version needed for cluster
+cluster-python:
+    module load Python/3.12.3-GCCcore-13.3.0
+
 build:
     cmake --build build --parallel
 
