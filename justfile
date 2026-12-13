@@ -22,3 +22,6 @@ exp-gen exp:
 exp-run exp: (exp-gen exp)
     cd results/{{exp}}_{{ts}} && for f in *.sh; do qsub "$f"; done
 
+# opens a watch command that monitors job submission status
+qstat:
+    watch -n 0.1 qstat -wu $USER
