@@ -41,19 +41,20 @@ cls-init: && init
 # opens a watch command that monitors job submission status
 [group('cluster')]
 cls-qstat:
-    watch -n 0.1 qstat -wu $USER
+    watch -n 1 qstat -wu $USER
 
 # loads needed modules, then calls exp-gen
+# the shebang makes the entire recipe run in the same shell, allowing exp-gen to use the loaded Python
 [group('cluster')]
-cls-exp-gen exp: && (exp-gen exp) 
-    #!/usr/bin/env bash
-    module load OpenMPI/5.0.3-GCC-13.3.0  
+cls-exp-gen exp: 
+    #!/usr/bin/env bash  
+    module purge # avoid module conflicts 
     module load Python/3.12.3-GCCcore-13.3.0
+    just --set ts "{{ts}}" exp-gen {{exp}} # passes the ts variable as it would be recalculated otherwise
 
 # loads needed modules, calls exp-gen, runs the pbs scripts in the folder, then calls qstat recipe
 [group('cluster')]
-cls-exp-run exp: (exp-gen exp) && cls-qstat
+cls-exp-run exp: && cls-qstat
     #!/usr/bin/env bash
-    module load OpenMPI/5.0.3-GCC-13.3.0  
-    module load Python/3.12.3-GCCcore-13.3.0
+    just --set ts "{{ts}}" cls-exp-gen {{exp}}  # passes the ts variable as it would be recalculated otherwise
     cd results/{{exp}}_{{ts}} && for f in *.sh; do qsub "$f"; done

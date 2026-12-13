@@ -23,6 +23,7 @@ np    = "select * mpiprocs"          # total MPI ranks, used in mpirun -np
 [init]              
 commands = [
     "set -euo pipefail", # flags that make bash exit for certain errors instead of silently continuing. TODO: check if interferes with module load 
+    "module purge", # avoid module conflicts 
     "module load OpenMPI/4.1.5-GCC-12.3.0",
     "echo 'parametri'" #TODO
 ]
