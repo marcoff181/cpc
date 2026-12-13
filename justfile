@@ -1,3 +1,7 @@
+#NOTE: the just command runner by default spawns a new process for each line of the recipe,
+# so doing stuff like module load affects neither the shell from which just was run, neither the following lines. 
+
+
 # ============= LOCAL OPERATIONS =====================
 # these commands can be used on any machine (that has the required dependencies) to build and run the project and experiments
 
@@ -30,18 +34,26 @@ exp-gen exp: build
 # ============= CLUSTER COMMANDS =====================
 # these commands extend the previous commands to add support for execution on a PBS-managed hpc cluster, they will not work if run on your local machine
 
-# must be run once per cluster login, purges modules to avoid loading errors, adds needed modules, then calls the standard init recipe
+# must be run once per cluster login, as of now it just call the standard init recipe
 [group('cluster')]
 cls-init: && init
-    module purge
-    module load OpenMPI/5.0.3-GCC-13.3.0  
-    module load Python/3.12.3-GCCcore-13.3.0
 
 # opens a watch command that monitors job submission status
 [group('cluster')]
-qstat:
+cls-qstat:
     watch -n 0.1 qstat -wu $USER
 
+# loads needed modules, then calls exp-gen
 [group('cluster')]
-exp-run exp: (exp-gen exp) 
+cls-exp-gen exp: && (exp-gen exp) 
+    #!/usr/bin/env bash
+    module load OpenMPI/5.0.3-GCC-13.3.0  
+    module load Python/3.12.3-GCCcore-13.3.0
+
+# loads needed modules, calls exp-gen, runs the pbs scripts in the folder, then calls qstat recipe
+[group('cluster')]
+cls-exp-run exp: (exp-gen exp) && cls-qstat
+    #!/usr/bin/env bash
+    module load OpenMPI/5.0.3-GCC-13.3.0  
+    module load Python/3.12.3-GCCcore-13.3.0
     cd results/{{exp}}_{{ts}} && for f in *.sh; do qsub "$f"; done
