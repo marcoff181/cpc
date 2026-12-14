@@ -3,6 +3,7 @@
 #include <omp.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <math.h>
 
 #include "cpc/common.h"
 #include "cpc/fm85.h"
@@ -17,9 +18,13 @@
  * line containing results. Keep TSV_HEADER and the printf in main()
  * in sync.
  */
-#define TSV_HEADER                                                  \
-    "algo\tnp\tomp_threads\tn_items\tunique\tlgK\trep\tis_warmup\t" \
-    "coupons\testimate\tt_update\tt_merge\tt_estimate\tt_total"
+#define TSV_HEADER \
+    "algo\tnp\tomp_threads\titems\tunique\tlgK\t" \
+    "C\testimate\t" \
+    "t_update_mean\tt_update_stdv\t" \
+    "t_merge_mean\tt_merge_stdv\t" \
+    "t_estimate_mean\tt_estimate_stdv\t" \
+    "t_total_mean\tt_total_stdv"
 
 // Only doubles, so it can be reduced over MPI as a flat array of doubles.
 // After the reduction each field holds the time of the slowest rank.
@@ -31,6 +36,9 @@ typedef struct {
 } Timings;
 
 #define TIMINGS_LEN ((int)(sizeof(Timings) / sizeof(double)))
+// Timings is read as a plain array of doubles (MPI_Reduce, stats loop)
+_Static_assert(sizeof(Timings) == TIMINGS_LEN * sizeof(double),
+               "Timings must contain only doubles, without padding");
 
 typedef struct {
     Long coupons;    // valid on rank 0 only
@@ -106,6 +114,28 @@ static RunResult run_once(int rank, int world_size, long total, long unique,
 }
 
 
+// Running mean and variance (Welford's algorithm): numerically stable and
+// needs no array of samples. Feed values with stats_add(), read the results
+// with stats_stdev() once all values have been added.
+typedef struct {
+    long n;      // number of values added so far
+    double mean; // mean of the values added so far
+    double m2;   // sum of squared differences from the mean
+} Stats;
+
+static void stats_add(Stats *s, double value) {
+    s->n++;
+    double delta = value - s->mean;
+    s->mean += delta / (double)s->n;
+    s->m2 += delta * (value - s->mean);
+}
+
+// Sample standard deviation (divides by n - 1); 0 when n < 2.
+static double stats_stdev(const Stats *s) {
+    return s->n > 1 ? sqrt(s->m2 / (double)(s->n - 1)) : 0.0;
+}
+
+
 int main(int argc, char **argv) {
     MPI_Init(&argc, &argv);
 
@@ -157,29 +187,38 @@ int main(int argc, char **argv) {
 
     fm85Init();
 
-    if (rank == 0) {
-        printf("%s\n", TSV_HEADER);
-    }
-
     const int omp_threads = omp_get_max_threads();
 
-    for (long rep = 0; rep < warmup + measure; rep++) {
-        RunResult result = run_once(rank, world_size, total, unique, lgK);
+    // One Stats per phase, in the same order as the fields of Timings
+    // (update, merge, estimate, total), which is also the order of TSV_HEADER.
+    Stats stats[TIMINGS_LEN] = {0};
+    RunResult result;
+
+    for (long i = 0; i < warmup + measure; i++) {
+        result = run_once(rank, world_size, total, unique, lgK);
 
         // keep, for each phase, the time of the slowest rank
         Timings slowest;
         MPI_Reduce(&result.t, &slowest, TIMINGS_LEN, MPI_DOUBLE, MPI_MAX, 0,
                    MPI_COMM_WORLD);
 
-        if (rank == 0) {
-            printf("%s\t%d\t%d\t%ld\t%ld\t%d\t%ld\t%s\t%" PRId64
-                   "\t%.6f\t%.9f\t%.9f\t%.9f\t%.9f\n",
-                   argv[0], world_size, omp_threads, total, unique, (int)lgK, rep,
-                   rep < warmup ? "true" : "false", (int64_t)result.coupons,
-                   result.estimate, slowest.update, slowest.merge,
-                   slowest.estimate, slowest.total);
-            fflush(stdout); // a crash later on keeps the rows printed so far
+        if (rank == 0 && i >= warmup) {
+            const double *phase = (const double *)&slowest;
+            for (int p = 0; p < TIMINGS_LEN; p++) {
+                stats_add(&stats[p], phase[p]);
+            }
         }
+    }
+
+    if (rank == 0) {
+        printf("%s\n", TSV_HEADER);
+        printf("%s\t%d\t%d\t%ld\t%ld\t%d\t%" PRId64 "\t%.3f", argv[0],
+               world_size, omp_threads, total, unique, (int)lgK,
+               (int64_t)result.coupons, result.estimate);
+        for (int p = 0; p < TIMINGS_LEN; p++) {
+            printf("\t%.9f\t%.9f", stats[p].mean, stats_stdev(&stats[p]));
+        }
+        printf("\n");
     }
 
     MPI_Finalize();
