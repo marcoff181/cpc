@@ -38,7 +38,7 @@ for pbs in pbs_rows:
 
     lines = ["#!/bin/bash"]
     lines += [f"#PBS -{k} {v.format(**pbs)}" for k, v in cfg["pbs"]["directives"].items()]
-    lines.append(f"cd {out.resolve()}") # cd into the results/experimentname directory so we keep the outputs of the pbs scripts there
+    # lines.append(f"cd {out.resolve()}") # cd into the results/experimentname directory so we keep the outputs of the pbs scripts there
     lines += cfg["init"]["commands"]
     lines.append("")
 

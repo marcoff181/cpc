@@ -22,6 +22,7 @@ np    = "select * mpiprocs"          # total MPI ranks, used in mpirun -np
 
 [init]              
 commands = [
+    "cd $ROOT", # goes to the project root directory, so that the algorithm paths resolve correctly 
     "set -euo pipefail", # flags that make bash exit for certain errors instead of silently continuing. TODO: check if interferes with module load 
     "module purge", # avoid module conflicts 
     "module load OpenMPI/4.1.5-GCC-12.3.0",
@@ -41,6 +42,6 @@ n_items      = "2 ** lg_n_items"     # assumption: lg_* means log2; adjust if no
 unique_items = "2 ** lg_unique_items"
 
 [mpirun]
-command = 'mpirun -np {np}  "{bin_dir}"/{algo}/{algo} {n_items} {unique_items} {lg_k} {warmup_reps} {reps}'
+command = 'mpirun -np {np}  {bin_dir}/{algo}/{algo} {n_items} {unique_items} {lg_k} {warmup_reps} {reps}'
 # TODO: could add these to mpirun --map-by ppr:{mpiprocs}:node:PE={ompthreads} --bind-to core
 # TODO: check that openmp does not need OMPTHREADS variable passed

@@ -2,6 +2,9 @@
 # so doing stuff like module load affects neither the shell from which just was run, neither the following lines. 
 
 
+ts := `date +%Y-%m-%d_%H-%M-%S`
+root := justfile_directory()
+
 # ============= LOCAL OPERATIONS =====================
 # these commands can be used on any machine (that has the required dependencies) to build and run the project and experiments
 
@@ -23,7 +26,6 @@ build:
 clean:
     rm -rf build
 
-ts := `date +%Y-%m-%d_%H-%M-%S`
 
 # generates the pbs bash scripts, depends on the build recipe to avoid needing to run `just build` before this recipe
 [group('local')]
@@ -43,6 +45,11 @@ cls-init: && init
 cls-qstat:
     watch -n 1 qstat -wu $USER
 
+# qdels all jobs submitted by calling user
+[group('cluster')]
+cls-qclear:
+    qselect -u $USER | xargs qdel
+
 # loads needed modules, then calls exp-gen
 # the shebang makes the entire recipe run in the same shell, allowing exp-gen to use the loaded Python
 [group('cluster')]
@@ -57,4 +64,4 @@ cls-exp-gen exp:
 cls-exp-run exp: && cls-qstat
     #!/usr/bin/env bash
     just --set ts "{{ts}}" cls-exp-gen {{exp}}  # passes the ts variable as it would be recalculated otherwise
-    cd results/{{exp}}_{{ts}} && for f in *.sh; do qsub "$f"; done
+    cd results/{{exp}}_{{ts}} && for f in *.sh; do qsub -v ROOT={{root}} "$f"; done # passes the root so that the pbs scripts can find the build directory 
