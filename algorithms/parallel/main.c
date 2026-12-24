@@ -16,16 +16,20 @@
  * Output contract (read by the experiment scripts):
  * rank 0 prints  a single line containing results. Keep in sync between
  different implementations:
- *      "C",
- *      "estimate" ,
- *      "t_update_mean",
- *      "t_update_stdv",
- *      "t_merge_mean",
- *      "t_merge_stdv",
- *      "t_estimate_mean",
- *      "t_estimate_stdv"
- *      "t_total_mean",
- *      "t_total_stdv"
+ *      algo
+ *      items
+ *      unique
+ *      lgK
+ *      C
+ *      estimate
+ *      t_update_mean
+ *      t_update_stdv
+ *      t_merge_mean
+ *      t_merge_stdv
+ *      t_estimate_mean
+ *      t_estimate_stdv
+ *      t_total_mean
+ *      t_total_stdv
  */
 
 // Only doubles, so it can be reduced over MPI as a flat array of doubles.
@@ -212,10 +216,8 @@ int main(int argc, char **argv) {
   }
 
   if (rank == 0) {
-    printf("%s\n", TSV_HEADER);
-    printf("%s\t%d\t%d\t%ld\t%ld\t%d\t%" PRId64 "\t%.3f", argv[0], world_size,
-           omp_threads, total, unique, (int)lgK, (int64_t)result.coupons,
-           result.estimate);
+    printf("%s\t%ld\t%ld\t%d\t%" PRId64 "\t%.3f", argv[0], total, unique,
+           (int)lgK, (int64_t)result.coupons, result.estimate);
     for (int p = 0; p < TIMINGS_LEN; p++) {
       printf("\t%.9f\t%.9f", stats[p].mean, stats_stdev(&stats[p]));
     }
