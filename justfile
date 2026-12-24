@@ -52,8 +52,7 @@ cls-qclear:
 
 # loads needed modules, then calls exp-gen
 [group('cluster')]
-cls-exp-gen exp: 
-    # the shebang makes the entire recipe run in the same shell, allowing exp-gen to use the loaded Python
+cls-exp-gen exp: # the shebang makes the entire recipe run in the same shell, allowing exp-gen to use the loaded Python
     #!/usr/bin/env bash  
     module purge # avoid module conflicts 
     module load Python/3.12.3-GCCcore-13.3.0

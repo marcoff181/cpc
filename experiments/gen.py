@@ -33,7 +33,7 @@ mpirun_rows = derive(product(cfg["mpirun"]["product"]), cfg["mpirun"].get("deriv
 
 header = None
 for (i,pbs) in enumerate(pbs_rows):
-    job_name = f"{i:02d}" + ''.join(("_" + str(k) + ":" + str(v)) for k,v in pbs.items())
+    job_name = f"{i:02d}" + ''.join(f"_{k}:{v}" for k,v in pbs.items())
 
     lines = ["#!/bin/bash"]
     lines += [f"#PBS -{k} {v.format(**pbs)}" for k, v in cfg["pbs"]["directives"].items()]
