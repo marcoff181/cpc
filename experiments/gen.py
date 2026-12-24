@@ -31,14 +31,12 @@ bin_dir = cfg["bin_dir"]
 pbs_rows = derive(product(cfg["pbs"]["product"]), cfg["pbs"].get("derive", {}))
 mpirun_rows = derive(product(cfg["mpirun"]["product"]), cfg["mpirun"].get("derive", {}))
 
-manifest = []
 header = None
-for pbs in pbs_rows:
-    job_name = cfg["pbs"]["directives"]["N"].format(**pbs)
+for (i,pbs) in enumerate(pbs_rows):
+    job_name = f"{i:02d}" + ''.join(("_" + str(k) + ":" + str(v)) for k,v in pbs.items())
 
     lines = ["#!/bin/bash"]
     lines += [f"#PBS -{k} {v.format(**pbs)}" for k, v in cfg["pbs"]["directives"].items()]
-    # lines.append(f"cd {out.resolve()}") # cd into the results/experimentname directory so we keep the outputs of the pbs scripts there
     lines += cfg["init"]["commands"]
     lines.append("")
 
@@ -46,14 +44,8 @@ for pbs in pbs_rows:
         row = {**pbs, "bin_dir": bin_dir, **case}
         lines.append(cfg["mpirun"]["command"].format(**row))
 
-        if header is None:
-            header = ["job", *row]
-            manifest.append("\t".join(header))
-        manifest.append("\t".join([job_name] + [str(row[k]) for k in header[1:]]))
-
     script = out / f"{job_name}.sh"
     script.write_text("\n".join(lines) + "\n")
     script.chmod(0o755)
 
-(out / "manifest.tsv").write_text("\n".join(manifest) + "\n")
 print(out)
