@@ -6,8 +6,9 @@ for folder in Path("results").iterdir():
         continue
     with open(folder / "merged.tsv", "w") as out:
         need_header = True
-        for path in sorted(folder.glob("*.o")):
-            keys, values = zip(*(p.split(":") for p in path.stem[2:].split("_")))
+        for path in sorted(folder.glob("*.o[0-9]*")):
+            name = path.stem[2:].removesuffix(".sh")
+            keys, values = zip(*(p.split("-", 1) for p in name.split("+")))
             lines = path.read_text().strip().splitlines()
             if not lines:
                 continue
