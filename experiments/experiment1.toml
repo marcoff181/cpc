@@ -5,7 +5,6 @@
 bin_dir = "build/algorithms"
 
 [pbs.directives]
-N        = "hpc_exp_n{select}_{mpiprocs}x{ompthreads}"   
 j        = "oe"
 q        = "shortHPC4DS" # or shortCPUQ
 l = "walltime=10:00,select={select}:ncpus={ncpus}:mpiprocs={mpiprocs}:ompthreads={ompthreads}:mem=32gb,place={place}"
