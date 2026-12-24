@@ -40,6 +40,6 @@ n_items      = "2 ** lg_n_items"     # assumption: lg_* means log2; adjust if no
 unique_items = "2 ** lg_unique_items"
 
 [mpirun]
-command = 'mpirun -np {np}  {bin_dir}/{algo}/{algo} {lg_k} {n_items} {unique_items} {warmup_reps} {reps}'
+command = 'mpirun -np {np}  {bin_dir}/{algo}/{algo} {n_items} {unique_items} {lg_k} {warmup_reps} {reps}'
 # TODO: could add these to mpirun --map-by ppr:{mpiprocs}:node:PE={ompthreads} --bind-to core
 # TODO: check that openmp does not need OMPTHREADS variable passed
