@@ -64,3 +64,11 @@ cls-exp-run exp: && cls-qstat
     #!/usr/bin/env bash
     just --set ts "{{ts}}" cls-exp-gen {{exp}}  # passes the ts variable as it would be recalculated otherwise
     cd results/{{exp}}_{{ts}} && for f in *.sh; do qsub -v ROOT={{root}} "$f"; done # passes the root so that the pbs scripts can find the build directory 
+
+# merges the results for each experiment into a single tsv
+[group('cluster')]
+cls-merge:
+    #!/usr/bin/env bash  
+    module purge # avoid module conflicts 
+    module load Python/3.12.3-GCCcore-13.3.0
+    python3 experiments/merge.py 
