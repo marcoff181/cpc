@@ -36,10 +36,10 @@ warmup_reps     = [2]
 reps            = [10]
 
 [mpirun.derive]
-n_items      = "2 ** lg_n_items"     # assumption: lg_* means log2; adjust if not
+n_items      = "2 ** lg_n_items"     # assumption: lg_* means log2; adjust if not - Yeah lg is always log2 in cs-land :D
 unique_items = "2 ** lg_unique_items"
 
 [mpirun]
-command = 'mpirun -np {np}  {bin_dir}/{algo}/{algo} {lg_k} {unique_items} {n_items} {warmup_reps} {reps}'
+command = 'mpirun -np {np}  {bin_dir}/{algo}/{algo} {lg_k} {n_items} {unique_items} {warmup_reps} {reps}'
 # TODO: could add these to mpirun --map-by ppr:{mpiprocs}:node:PE={ompthreads} --bind-to core
 # TODO: check that openmp does not need OMPTHREADS variable passed
