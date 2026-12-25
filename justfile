@@ -36,7 +36,7 @@ exp-gen exp: build
 # ============= CLUSTER COMMANDS =====================
 # these commands extend the previous commands to add support for execution on a PBS-managed hpc cluster, they will not work if run on your local machine
 
-# must be run once per cluster login, as of now it just call the standard init recipe
+# as of now it just call the standard init recipe
 [group('cluster')]
 cls-init: && init
 

@@ -218,8 +218,9 @@ int main(int argc, char **argv) {
   }
 
   if (rank == 0) {
-    printf("%s\t%ld\t%ld\t%d\t%" PRId64 "\t%.3f", argv[0], total, unique,
-           (int)lgK, (int64_t)result.coupons, result.estimate);
+    printf("%s\t%ld\t%ld\t%d\t%ld\t%ld\t%" PRId64 "\t%.3f", argv[0], total,
+           unique, (int)lgK, warmup, measure, (int64_t)result.coupons,
+           result.estimate);
     for (int p = 0; p < TIMINGS_LEN; p++) {
       printf("\t%.9f\t%.9f", stats[p].mean, stats_stdev(&stats[p]));
     }
