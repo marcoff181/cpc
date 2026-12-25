@@ -24,7 +24,7 @@ commands = [
     "cd $ROOT", # goes to the project root directory, so that the algorithm paths resolve correctly 
     "set -euo pipefail", # flags that make bash exit for certain errors instead of silently continuing. TODO: check if interferes with module load 
     "module purge", # avoid module conflicts
-    "MODULES_VERBOSITY=concise module load OpenMPI/4.1.5-GCC-12.3.0", # concise verbosity only shows errors so succesful module load does not mess with output
+    "MODULES_VERBOSITY=concise module load OpenMPI/4.1.6-GCC-13.2.0", # concise verbosity only shows errors so succesful module load does not mess with output
     "echo 'algo\titems\tunique\tlgK\twarmup\tmeasure\tC\testimate\tt_update_mean\tt_update_stdv\tt_merge_mean\tt_merge_stdv\tt_estimate_mean\tt_estimate_stdv\tt_total_mean\tt_total_stdv'"
 ]
 
