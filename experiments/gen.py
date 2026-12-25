@@ -40,22 +40,6 @@ for (i,pbs) in enumerate(pbs_rows):
     lines += cfg["init"]["commands"]
     lines.append("")
 
-    tsv_header_parameters = [ str(k) for k in mpirun_rows[0].keys()]
-    tsv_header_results = [
-        "C",
-        "estimate" ,
-        "t_update_mean",
-        "t_update_stdv",
-        "t_merge_mean",
-        "t_merge_stdv",
-        "t_estimate_mean",
-        "t_estimate_stdv"
-        "t_total_mean",
-        "t_total_stdv"
-    ]
-    tsv_header ="\t".join(tsv_header_parameters + tsv_header_results)
-    lines  += [f"echo '{tsv_header}'"]
-
     for case in mpirun_rows:
         row = {**pbs, "bin_dir": bin_dir, **case}
         lines.append(cfg["mpirun"]["command"].format(**row))

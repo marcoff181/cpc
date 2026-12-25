@@ -20,6 +20,8 @@
  *      items
  *      unique
  *      lgK
+ *      warmup
+ *      measure
  *      C
  *      estimate
  *      t_update_mean
