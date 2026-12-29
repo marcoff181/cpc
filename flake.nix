@@ -23,6 +23,7 @@
           cmake
           gnumake
           mpi
+          llvmPackages.openmp
           (pkgs.python3.withPackages (ps: [
             ps.matplotlib
           ]))
