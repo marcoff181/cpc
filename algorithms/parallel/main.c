@@ -1,6 +1,4 @@
-#include <inttypes.h>
 #include <mpi.h>
-#include <omp.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -23,7 +21,8 @@
  * t_estimate_mean t_estimate_stdv t_total_mean t_total_stdv
  */
 
-static RunResult run_once(int rank, int world_size, Args args) {
+static RunResult run_once(int rank, int world_size, int omp_threads,
+                          Args args) {
   RunResult result = {0};
   double t0;
 

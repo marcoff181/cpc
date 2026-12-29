@@ -24,12 +24,6 @@ int run(int argc, char **argv, RunFn run_once) {
   }
 
   const int omp_threads = omp_get_max_threads();
-  if (omp_threads > world_size) {
-    if (rank == 0)
-      fprintf(stderr, "more threads than MPI ranks but this algorithm does not "
-                      "use openMP\n");
-    MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
-  }
 
   // One Stats per phase, in the same order as the fields of Timings
   // (update, merge, estimate, total), which is also the order of TSV_HEADER.
@@ -38,7 +32,7 @@ int run(int argc, char **argv, RunFn run_once) {
 
   // skip `warmup` runs and do `measure` runs, saving timings to stats
   for (long i = 0; i < args.warmup + args.measure; i++) {
-    result = run_once(rank, world_size, args);
+    result = run_once(rank, world_size, omp_threads, args);
 
     // keep, for each phase, the time of the slowest rank
     Timings slowest;
