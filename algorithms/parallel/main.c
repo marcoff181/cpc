@@ -117,7 +117,6 @@ int main(int argc, char **argv) {
       fprintf(stderr, "%s\n", err);
     MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
   }
-  Short lgK = (Short)args.lgK;
 
   fm85Init();
 
@@ -129,7 +128,7 @@ int main(int argc, char **argv) {
   RunResult result;
 
   for (long i = 0; i < args.warmup + args.measure; i++) {
-    result = run_once(rank, world_size, args.total, args.unique, lgK);
+    result = run_once(rank, world_size, args.total, args.unique, args.lgK);
 
     // keep, for each phase, the time of the slowest rank
     Timings slowest;
@@ -146,7 +145,7 @@ int main(int argc, char **argv) {
 
   if (rank == 0) {
     printf("%s\t%ld\t%ld\t%d\t%ld\t%ld\t%" PRId64 "\t%.3f", argv[0], args.total,
-           args.unique, (int)lgK, args.warmup, args.measure,
+           args.unique, args.lgK, args.warmup, args.measure,
            (int64_t)result.coupons, result.estimate);
     for (int p = 0; p < TIMINGS_LEN; p++) {
       printf("\t%.9f\t%.9f", stats[p].mean, stats_stdev(&stats[p]));

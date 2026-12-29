@@ -2,7 +2,8 @@
 #include <stddef.h>
 
 typedef struct {
-  long total, unique, lgK, warmup, measure;
+  short lgK;
+  long total, unique, warmup, measure;
 } Args;
 
 // Returns true on success. On failure, writes a message into err.
