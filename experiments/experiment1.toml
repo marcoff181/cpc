@@ -5,10 +5,9 @@
 bin_dir = "build/algorithms"
 
 [pbs.directives]
-N        = "hpc_exp_n{select}_{mpiprocs}x{ompthreads}"   
 j        = "oe"
-q        = "shortHPC4DS"
-l = "walltime=10:00,mem=32gb,select={select}:ncpus={ncpus}:mpiprocs={mpiprocs}:ompthreads={ompthreads},place={place}"
+q        = "shortHPC4DS" # or shortCPUQ
+l = "walltime=10:00,select={select}:ncpus={ncpus}:mpiprocs={mpiprocs}:ompthreads={ompthreads}:mem=32gb,place={place}"
 
 [pbs.product] #the pbs lines that we want to test with multiple options 
 select    = [1, 2, 4, 8]  # PBS chunks
@@ -19,16 +18,18 @@ place = ["scatter" , "pack"] #, "pack:excl", "scatter:excl"
 [pbs.derive]
 ncpus = "mpiprocs * ompthreads"
 np    = "select * mpiprocs"          # total MPI ranks, used in mpirun -np
-cores = "select * ncpus"
 
 [init]              
 commands = [
+    "cd $ROOT", # goes to the project root directory, so that the algorithm paths resolve correctly 
     "set -euo pipefail", # flags that make bash exit for certain errors instead of silently continuing. TODO: check if interferes with module load 
-    "module load OpenMPI/4.1.5-GCC-12.3.0",
+    "module purge", # avoid module conflicts
+    "MODULES_VERBOSITY=concise module load OpenMPI/4.1.6-GCC-13.2.0", # concise verbosity only shows errors so succesful module load does not mess with output
+    "echo 'algo\titems\tunique\tlgK\twarmup\tmeasure\tC\testimate\tt_update_mean\tt_update_stdv\tt_merge_mean\tt_merge_stdv\tt_estimate_mean\tt_estimate_stdv\tt_total_mean\tt_total_stdv'"
 ]
 
 [mpirun.product] # expanded inside each job
-algo            = ["parallel"]
+algo            = ["parallel"] #,"hybrid"
 lg_n_items      = [10, 11]
 lg_unique_items = [9]                # TODO: could be a fraction of n_items
 lg_k            = [10, 12]
@@ -36,10 +37,10 @@ warmup_reps     = [2]
 reps            = [10]
 
 [mpirun.derive]
-n_items      = "2 ** lg_n_items"     # assumption: lg_* means log2; adjust if not
+n_items      = "2 ** lg_n_items"     # assumption: lg_* means log2; adjust if not - Yeah lg is always log2 in cs-land :D
 unique_items = "2 ** lg_unique_items"
 
 [mpirun]
-command = 'mpirun -np {np}  "{bin_dir}"/{algo}/{algo} {n_items} {unique_items} {lg_k} {warmup_reps} {reps}'
+command = 'mpirun -np {np}  {bin_dir}/{algo}/{algo} {n_items} {unique_items} {lg_k} {warmup_reps} {reps}'
 # TODO: could add these to mpirun --map-by ppr:{mpiprocs}:node:PE={ompthreads} --bind-to core
 # TODO: check that openmp does not need OMPTHREADS variable passed
