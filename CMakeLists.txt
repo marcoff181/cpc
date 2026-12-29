@@ -15,6 +15,7 @@ find_package(OpenMP REQUIRED COMPONENTS C)
 # ordered by dependencies 
 add_subdirectory(libs/xxhash)
 add_subdirectory(libs/cpc)
+add_subdirectory(libs/utils)
 add_subdirectory(tools)
 add_subdirectory(algorithms/sequential)
 add_subdirectory(algorithms/parallel)
