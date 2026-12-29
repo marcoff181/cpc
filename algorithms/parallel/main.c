@@ -8,6 +8,7 @@
 #include "cpc/fm85.h"
 #include "cpc/icon.h"
 #include "utils/args.h"
+#include "utils/runner.h"
 #include "utils/stats.h"
 #include <xxhash.h>
 
@@ -22,8 +23,7 @@
  * t_estimate_mean t_estimate_stdv t_total_mean t_total_stdv
  */
 
-static RunResult run_once(int rank, int world_size, long total, long unique,
-                          Short lgK) {
+static RunResult run_once(int rank, int world_size, Args args) {
   RunResult result = {0};
   double t0;
 
@@ -34,14 +34,14 @@ static RunResult run_once(int rank, int world_size, long total, long unique,
   t0 = start;
 
   // Split data points evenly among processes (main() checks divisibility)
-  long chunk_size = total / world_size;
-  long K = 1L << lgK;
-  FM85 *sketch = fm85Make(lgK);
+  long chunk_size = args.total / world_size;
+  long K = 1L << args.lgK;
+  FM85 *sketch = fm85Make(args.lgK);
 
   // fake stream: a range of natural numbers, folded to `unique` values
   for (U64 i = (U64)rank * (U64)chunk_size;
        i < (U64)(rank + 1) * (U64)chunk_size; i++) {
-    U64 x = i % (U64)unique;
+    U64 x = i % (U64)args.unique;
     XXH128_hash_t hash = XXH3_128bits_withSeed(&x, sizeof(U64), HASH_SEED);
     fm85Update(sketch, hash.low64, hash.high64);
   }
@@ -75,7 +75,7 @@ static RunResult run_once(int rank, int world_size, long total, long unique,
       coupons += __builtin_popcountll(merged_bitmap[i]);
     }
     result.coupons = coupons;
-    result.estimate = getIconEstimate(lgK, coupons);
+    result.estimate = getIconEstimate(args.lgK, coupons);
   }
 
   double t1 = MPI_Wtime();
@@ -89,58 +89,4 @@ static RunResult run_once(int rank, int world_size, long total, long unique,
   return result;
 }
 
-int main(int argc, char **argv) {
-  MPI_Init(&argc, &argv);
-  fm85Init();
-
-  int world_size, rank;
-  MPI_Comm_size(MPI_COMM_WORLD, &world_size);
-  MPI_Comm_rank(MPI_COMM_WORLD, &rank);
-
-  // parse and validate arguments
-  Args args;
-  char err[256];
-  if (!args_parse(argc, argv, world_size, &args, err, sizeof err)) {
-    if (rank == 0)
-      fprintf(stderr, "%s\n", err);
-    MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
-  }
-
-  const int omp_threads = omp_get_max_threads();
-  if (omp_threads > world_size) {
-    if (rank == 0)
-      fprintf(stderr, "more threads than MPI ranks but this algorithm does not "
-                      "use openMP\n");
-    MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
-  }
-
-  // One Stats per phase, in the same order as the fields of Timings
-  // (update, merge, estimate, total), which is also the order of TSV_HEADER.
-  Stats stats[TIMINGS_LEN] = {0};
-  RunResult result;
-
-  // skip `warmup` runs and do `measure` runs, saving timings to stats
-  for (long i = 0; i < args.warmup + args.measure; i++) {
-    result = run_once(rank, world_size, args.total, args.unique, args.lgK);
-
-    // keep, for each phase, the time of the slowest rank
-    Timings slowest;
-    MPI_Reduce(&result.t, &slowest, TIMINGS_LEN, MPI_DOUBLE, MPI_MAX, 0,
-               MPI_COMM_WORLD);
-
-    if (rank == 0 && i >= args.warmup) {
-      const double *phase = (const double *)&slowest;
-      for (int p = 0; p < TIMINGS_LEN; p++) {
-        stats_add(&stats[p], phase[p]);
-      }
-    }
-  }
-
-  // print the tsv header with the combined timings
-  if (rank == 0) {
-    print_tsv(&args, &result, stats);
-  }
-
-  MPI_Finalize();
-  return 0;
-}
+int main(int argc, char **argv) { run(argc, argv, run_once); }
