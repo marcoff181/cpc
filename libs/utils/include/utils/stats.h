@@ -1,3 +1,4 @@
+#include <stddef.h>
 #include <stdint.h>
 
 typedef struct {
@@ -6,10 +7,10 @@ typedef struct {
   double m2;   // sum of squared differences from the mean
 } Stats;
 
-static void stats_add(Stats *s, double value) {}
+void stats_add(Stats *s, double value);
 
 // Sample standard deviation (divides by n - 1); 0 when n < 2.
-static double stats_stdev(const Stats *s) {}
+double stats_stdev(const Stats *s);
 
 // Only doubles, so it can be reduced over MPI as a flat array of doubles.
 // After the reduction each field holds the time of the slowest rank.

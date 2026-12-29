@@ -1,7 +1,3 @@
-add_library(stats STATIC stats.c)
+add_library(utils STATIC stats.c args.c)
 
-target_include_directories(stats PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-
-# sqrt() from libm
-# target_link_libraries(stats PRIVATE m)
-
+target_include_directories(utils PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)

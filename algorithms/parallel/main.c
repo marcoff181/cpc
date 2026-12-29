@@ -7,7 +7,8 @@
 #include "cpc/common.h"
 #include "cpc/fm85.h"
 #include "cpc/icon.h"
-#include "stats.h"
+#include "utils/args.h"
+#include "utils/stats.h"
 #include <xxhash.h>
 
 #define HASH_SEED 37 // TODO: move to caller
@@ -108,48 +109,15 @@ int main(int argc, char **argv) {
   MPI_Comm_size(MPI_COMM_WORLD, &world_size);
   MPI_Comm_rank(MPI_COMM_WORLD, &rank);
 
-  if (argc != 6) {
-    if (rank == 0) {
-      fprintf(stderr,
-              "Usage: %s <total_count> <unique_count> <lgK> "
-              "<warmup_runs> <measurement_runs>\n",
-              argv[0]);
-    }
-    MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
-  }
-
-  long total = strtol(argv[1], NULL, 10);
-  long unique = strtol(argv[2], NULL, 10);
-  long lgK_arg = strtol(argv[3], NULL, 10);
-  long warmup = strtol(argv[4], NULL, 10);
-  long measure = strtol(argv[5], NULL, 10);
-
-  if (total <= 0 || unique <= 0 || warmup < 0 || measure <= 0) {
+  // parse and validate arguments
+  Args args;
+  char err[256];
+  if (!args_parse(argc, argv, world_size, &args, err, sizeof err)) {
     if (rank == 0)
-      fprintf(stderr, "Error: total_count, unique_count and "
-                      "measurement_runs must be > 0, warmup_runs >= 0\n");
+      fprintf(stderr, "%s\n", err);
     MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
   }
-  if (unique > total) {
-    if (rank == 0)
-      fprintf(stderr, "Error: more unique items than total\n");
-    MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
-  }
-  // The supported range is dictated by the cpc library (see fm85.c)
-  if (lgK_arg < 4 || lgK_arg > 26) {
-    if (rank == 0)
-      fprintf(stderr, "Error: lgK must be an integer between 4 and 26\n");
-    MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
-  }
-  if (total % world_size != 0) {
-    if (rank == 0)
-      fprintf(stderr,
-              "Error: total_count (%ld) is not divisible by the "
-              "number of processes (%d)\n",
-              total, world_size);
-    MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
-  }
-  Short lgK = (Short)lgK_arg;
+  Short lgK = (Short)args.lgK;
 
   fm85Init();
 
@@ -160,15 +128,15 @@ int main(int argc, char **argv) {
   Stats stats[TIMINGS_LEN] = {0};
   RunResult result;
 
-  for (long i = 0; i < warmup + measure; i++) {
-    result = run_once(rank, world_size, total, unique, lgK);
+  for (long i = 0; i < args.warmup + args.measure; i++) {
+    result = run_once(rank, world_size, args.total, args.unique, lgK);
 
     // keep, for each phase, the time of the slowest rank
     Timings slowest;
     MPI_Reduce(&result.t, &slowest, TIMINGS_LEN, MPI_DOUBLE, MPI_MAX, 0,
                MPI_COMM_WORLD);
 
-    if (rank == 0 && i >= warmup) {
+    if (rank == 0 && i >= args.warmup) {
       const double *phase = (const double *)&slowest;
       for (int p = 0; p < TIMINGS_LEN; p++) {
         stats_add(&stats[p], phase[p]);
@@ -177,9 +145,9 @@ int main(int argc, char **argv) {
   }
 
   if (rank == 0) {
-    printf("%s\t%ld\t%ld\t%d\t%ld\t%ld\t%" PRId64 "\t%.3f", argv[0], total,
-           unique, (int)lgK, warmup, measure, (int64_t)result.coupons,
-           result.estimate);
+    printf("%s\t%ld\t%ld\t%d\t%ld\t%ld\t%" PRId64 "\t%.3f", argv[0], args.total,
+           args.unique, (int)lgK, args.warmup, args.measure,
+           (int64_t)result.coupons, result.estimate);
     for (int p = 0; p < TIMINGS_LEN; p++) {
       printf("\t%.9f\t%.9f", stats[p].mean, stats_stdev(&stats[p]));
     }
