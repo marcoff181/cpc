@@ -107,7 +107,6 @@ int main(int argc, char **argv) {
   }
 
   const int omp_threads = omp_get_max_threads();
-
   if (omp_threads > world_size) {
     if (rank == 0)
       fprintf(stderr, "more threads than MPI ranks but this algorithm does not "
@@ -139,13 +138,7 @@ int main(int argc, char **argv) {
 
   // print the tsv header with the combined timings
   if (rank == 0) {
-    printf("%s\t%ld\t%ld\t%d\t%ld\t%ld\t%" PRId64 "\t%.3f", argv[0], args.total,
-           args.unique, args.lgK, args.warmup, args.measure,
-           (int64_t)result.coupons, result.estimate);
-    for (int p = 0; p < TIMINGS_LEN; p++) {
-      printf("\t%.9f\t%.9f", stats[p].mean, stats_stdev(&stats[p]));
-    }
-    printf("\n");
+    print_tsv(&args, &result, stats);
   }
 
   MPI_Finalize();

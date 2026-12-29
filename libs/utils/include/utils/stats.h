@@ -1,5 +1,9 @@
+#pragma once
+
 #include <stddef.h>
 #include <stdint.h>
+
+#include "utils/args.h"
 
 typedef struct {
   long n;      // number of values added so far
@@ -31,3 +35,5 @@ typedef struct {
   double estimate; // valid on rank 0 only
   Timings t;
 } RunResult;
+
+void print_tsv(const Args *args, RunResult *res, const Stats *stats);

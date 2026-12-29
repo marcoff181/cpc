@@ -1,7 +1,10 @@
+#pragma once
+
 #include <stdbool.h>
 #include <stddef.h>
 
 typedef struct {
+  const char *program;
   short lgK;
   long total, unique, warmup, measure;
 } Args;
