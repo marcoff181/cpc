@@ -27,6 +27,8 @@ static RunResult run_once(int rank, int world_size, int omp_threads,
   RunResult result = {0};
   double t0;
 
+  int total_threads = omp_threads * world_size;
+
   MPI_Barrier(MPI_COMM_WORLD);
   const double start = MPI_Wtime();
 
@@ -34,16 +36,40 @@ static RunResult run_once(int rank, int world_size, int omp_threads,
   t0 = start;
 
   // Split data points evenly among processes (main() checks divisibility)
-  long chunk_size = args.total / world_size;
   long K = 1L << args.lgK;
-  FM85 *sketch = fm85Make(args.lgK);
 
-  // fake stream: a range of natural numbers, folded to `unique` values
-  for (U64 i = (U64)rank * (U64)chunk_size;
-       i < (U64)(rank + 1) * (U64)chunk_size; i++) {
-    U64 x = i % (U64)args.unique;
-    XXH128_hash_t hash = XXH3_128bits_withSeed(&x, sizeof(U64), HASH_SEED);
-    fm85Update(sketch, hash.low64, hash.high64);
+  U64 *local_bitmap = (U64 *)malloc((size_t)(K * sizeof(U64)));
+  assert(local_bitmap != NULL);
+  for (int i = 0; i < K; i++) {
+    local_bitmap[i] = 0;
+  }
+
+#pragma omp parallel
+  {
+
+    int team_number = omp_get_thread_num();
+    int thread_rank = rank * omp_threads + team_number;
+    long chunk_size = args.total / total_threads;
+
+    FM85 *thread_sketch = fm85Make(args.lgK);
+
+    // fake stream: a range of natural numbers, folded to `unique` values
+    for (U64 i = (U64)thread_rank * (U64)chunk_size;
+         i < (U64)(thread_rank + 1) * (U64)chunk_size; i++) {
+      U64 x = i % (U64)args.unique;
+      XXH128_hash_t hash = XXH3_128bits_withSeed(&x, sizeof(U64), HASH_SEED);
+      fm85Update(thread_sketch, hash.low64, hash.high64);
+    }
+
+    U64 *thread_bitmap = bitMatrixOfSketch(thread_sketch);
+
+    U64 tmp;
+    for (int i = 0; i < K; i++) {
+#pragma omp atomic
+      local_bitmap[i] |= thread_bitmap[i];
+    }
+
+    free(thread_bitmap);
   }
 
   result.t.update = MPI_Wtime() - t0;
@@ -53,7 +79,6 @@ static RunResult run_once(int rank, int world_size, int omp_threads,
   t0 = MPI_Wtime();
 
   // bitmap matrix: K rows, one U64 per row
-  U64 *local_bitmap = bitMatrixOfSketch(sketch);
   U64 *merged_bitmap = NULL;
   if (rank == 0) {
     merged_bitmap = malloc((size_t)K * sizeof(U64));
@@ -82,7 +107,6 @@ static RunResult run_once(int rank, int world_size, int omp_threads,
   result.t.estimate = t1 - t0;
   result.t.total = t1 - start;
 
-  fm85Free(sketch);
   free(local_bitmap);
   free(merged_bitmap); // free(NULL) is safe (no-op) on ranks != 0
 

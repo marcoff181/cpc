@@ -18,8 +18,8 @@ init:
 build:
     cmake --build build --parallel
 
-# run:
-# ./build/spmv
+run algo:
+    mpirun -n 2 ./build/algorithms/{{algo}}/{{algo}} 1000000 100000 10 2 10
 
 # remove build directory
 [group('local')]
