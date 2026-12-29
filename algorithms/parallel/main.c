@@ -15,24 +15,11 @@
 
 /*
  * Output contract (read by the experiment scripts):
- * rank 0 prints  a single line containing results. Keep in sync between
- different implementations:
- *      algo
- *      items
- *      unique
- *      lgK
- *      warmup
- *      measure
- *      C
- *      estimate
- *      t_update_mean
- *      t_update_stdv
- *      t_merge_mean
- *      t_merge_stdv
- *      t_estimate_mean
- *      t_estimate_stdv
- *      t_total_mean
- *      t_total_stdv
+ * rank 0 prints  a single tsv line containing results. Keep in sync between
+ * different implementations:
+ * algo items unique lgK warmup measure C estimate
+ * t_update_mean t_update_stdv t_merge_mean t_merge_stdv
+ * t_estimate_mean t_estimate_stdv t_total_mean t_total_stdv
  */
 
 static RunResult run_once(int rank, int world_size, long total, long unique,
@@ -104,6 +91,7 @@ static RunResult run_once(int rank, int world_size, long total, long unique,
 
 int main(int argc, char **argv) {
   MPI_Init(&argc, &argv);
+  fm85Init();
 
   int world_size, rank;
   MPI_Comm_size(MPI_COMM_WORLD, &world_size);
@@ -118,15 +106,21 @@ int main(int argc, char **argv) {
     MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
   }
 
-  fm85Init();
-
   const int omp_threads = omp_get_max_threads();
+
+  if (omp_threads > world_size) {
+    if (rank == 0)
+      fprintf(stderr, "more threads than MPI ranks but this algorithm does not "
+                      "use openMP\n");
+    MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
+  }
 
   // One Stats per phase, in the same order as the fields of Timings
   // (update, merge, estimate, total), which is also the order of TSV_HEADER.
   Stats stats[TIMINGS_LEN] = {0};
   RunResult result;
 
+  // skip `warmup` runs and do `measure` runs, saving timings to stats
   for (long i = 0; i < args.warmup + args.measure; i++) {
     result = run_once(rank, world_size, args.total, args.unique, args.lgK);
 
@@ -143,6 +137,7 @@ int main(int argc, char **argv) {
     }
   }
 
+  // print the tsv header with the combined timings
   if (rank == 0) {
     printf("%s\t%ld\t%ld\t%d\t%ld\t%ld\t%" PRId64 "\t%.3f", argv[0], args.total,
            args.unique, args.lgK, args.warmup, args.measure,
