@@ -23,7 +23,8 @@ int run(int argc, char **argv, RunFn run_once) {
     MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
   }
 
-  const int omp_threads = omp_get_max_threads();
+  // const int omp_threads = omp_get_max_threads();
+  const int omp_threads = 1;
 
   // One Stats per phase, in the same order as the fields of Timings
   // (update, merge, estimate, total), which is also the order of TSV_HEADER.

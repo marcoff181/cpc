@@ -32,10 +32,9 @@ static RunResult run_once(int rank, int world_size, int omp_threads,
   MPI_Barrier(MPI_COMM_WORLD);
   const double start = MPI_Wtime();
 
-  /* --- update ---------------------------------------------------------- */
+  /* --- update (plus omp merge) -------------------------------------------- */
   t0 = start;
 
-  // Split data points evenly among processes (main() checks divisibility)
   long K = 1L << args.lgK;
 
   U64 *local_bitmap = (U64 *)malloc((size_t)(K * sizeof(U64)));
@@ -49,13 +48,13 @@ static RunResult run_once(int rank, int world_size, int omp_threads,
 
     int team_number = omp_get_thread_num();
     int thread_rank = rank * omp_threads + team_number;
-    long chunk_size = args.total / total_threads;
+    U64 begin = (U64)args.total * thread_rank / total_threads;
+    U64 end = (U64)args.total * (thread_rank + 1) / total_threads;
 
     FM85 *thread_sketch = fm85Make(args.lgK);
 
     // fake stream: a range of natural numbers, folded to `unique` values
-    for (U64 i = (U64)thread_rank * (U64)chunk_size;
-         i < (U64)(thread_rank + 1) * (U64)chunk_size; i++) {
+    for (U64 i = begin; i < end; i++) {
       U64 x = i % (U64)args.unique;
       XXH128_hash_t hash = XXH3_128bits_withSeed(&x, sizeof(U64), HASH_SEED);
       fm85Update(thread_sketch, hash.low64, hash.high64);
@@ -70,6 +69,7 @@ static RunResult run_once(int rank, int world_size, int omp_threads,
     }
 
     free(thread_bitmap);
+    fm85Free(thread_sketch);
   }
 
   result.t.update = MPI_Wtime() - t0;

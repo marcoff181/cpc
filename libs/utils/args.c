@@ -33,6 +33,13 @@ bool args_parse(int argc, char **argv, int world_size, Args *out, char *err,
     FAIL("Error: total (%ld) is not divisible by %d processes", total,
          world_size);
 
-  *out = (Args){argv[0], total, unique, (short)lgK, warmup, measure};
+  *out = (Args){
+      .program = argv[0],
+      .lgK = (short)lgK,
+      .total = total,
+      .unique = unique,
+      .warmup = warmup,
+      .measure = measure,
+  };
   return true;
 }
