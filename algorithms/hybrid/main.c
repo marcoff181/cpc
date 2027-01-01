@@ -32,7 +32,7 @@ static RunResult run_once(int rank, int world_size, int omp_threads,
   MPI_Barrier(MPI_COMM_WORLD);
   const double start = MPI_Wtime();
 
-  /* --- update (plus omp merge) -------------------------------------------- */
+  /* --- update (plus omp merge) ------------------------------------------ */
   t0 = start;
 
   long K = 1L << args.lgK;
@@ -43,7 +43,10 @@ static RunResult run_once(int rank, int world_size, int omp_threads,
     local_bitmap[i] = 0;
   }
 
-#pragma omp parallel
+  U64 **bitmaps = malloc(omp_threads * sizeof(U64 *));
+  assert(bitmaps != NULL);
+
+  #pragma omp parallel num_threads(omp_threads)
   {
 
     int team_number = omp_get_thread_num();
@@ -60,23 +63,31 @@ static RunResult run_once(int rank, int world_size, int omp_threads,
       fm85Update(thread_sketch, hash.low64, hash.high64);
     }
 
-    U64 *thread_bitmap = bitMatrixOfSketch(thread_sketch);
-
-    U64 tmp;
-    for (int i = 0; i < K; i++) {
-#pragma omp atomic
-      local_bitmap[i] |= thread_bitmap[i];
-    }
-
-    free(thread_bitmap);
+    bitmaps[team_number] = bitMatrixOfSketch(thread_sketch);
     fm85Free(thread_sketch);
+
+    /* --- merge -------------------------------------------------------- */
+    #pragma omp barrier
+    #pragma omp master // makes only thread with team id 0 execute this block
+    {
+      result.t.update = MPI_Wtime() - t0;
+      MPI_Barrier(MPI_COMM_WORLD);
+      t0 = MPI_Wtime();
+    }
+    #pragma omp barrier
+
+    #pragma omp for schedule(static)
+    for (int i = 0; i < K; i++) {
+      U64 word = 0;
+      for (int t = 0; t < omp_threads; t++)
+        word |= bitmaps[t][i];
+      local_bitmap[i] = word;
+    }
+    free(bitmaps[team_number]);
   }
+  free(bitmaps);
 
-  result.t.update = MPI_Wtime() - t0;
-
-  /* --- merge ----------------------------------------------------------- */
   MPI_Barrier(MPI_COMM_WORLD);
-  t0 = MPI_Wtime();
 
   // bitmap matrix: K rows, one U64 per row
   U64 *merged_bitmap = NULL;
