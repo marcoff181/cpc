@@ -32,12 +32,12 @@ commands = [
 [mpirun.product] # expanded inside each job
 algo            = ["hybrid"] #,"hybrid"
 lg_n_items      = [10]
-lg_unique_items = [9]                # TODO: could be a fraction of n_items
-lg_k            = [10]
+lg_k            = [14] # around 0.5% error
 warmup_reps     = [2]
 reps            = [10]
 
 [mpirun.derive]
+lg_unique_items = lg_n_items - 2
 n_items      = "2 ** lg_n_items"     # assumption: lg_* means log2; adjust if not - Yeah lg is always log2 in cs-land :D
 unique_items = "2 ** lg_unique_items"
 
