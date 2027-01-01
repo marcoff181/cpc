@@ -19,7 +19,7 @@ build:
     cmake --build build --parallel
 
 run algo: build
-    OMP_NUM_THREADS=4 mpirun --bind-to none --report-bindings -n 1 ./build/algorithms/{{algo}}/{{algo}} 100000000 1000000 10 2 10
+    @OMP_NUM_THREADS=4 mpirun --bind-to none --report-bindings -n 4 ./build/algorithms/{{algo}}/{{algo}} 100000000 1000000 18 2 10
 
 # remove build directory
 [group('local')]

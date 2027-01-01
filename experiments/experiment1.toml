@@ -41,6 +41,11 @@ n_items      = "2 ** lg_n_items"     # assumption: lg_* means log2; adjust if no
 unique_items = "2 ** lg_unique_items"
 
 [mpirun]
-command = 'mpirun -np {np}  {bin_dir}/{algo}/{algo} {n_items} {unique_items} {lg_k} {warmup_reps} {reps}'
+command = """mpirun -np {np} \
+    --report-bindings \
+    -x OMP_DISPLAY_AFFINITY  
+    {bin_dir}/{algo}/{algo} {n_items} {unique_items} {lg_k} {warmup_reps} {reps}"""
+# report bindings and display affinity are used to check the allocation by pbs
+
 # TODO: could add these to mpirun --map-by ppr:{mpiprocs}:node:PE={ompthreads} --bind-to core
 # TODO: check that openmp does not need OMPTHREADS variable passed
