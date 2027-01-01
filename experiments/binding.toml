@@ -1,4 +1,4 @@
-# this file describes an entire experiment. 
+# this file describes an entire experiment.
 # [pbs.product] -> cartesian product -> one rendered .sh (one PBS job) per row
 # [mpirun.product] -> cartesian product -> generates lines of mpi run
 
@@ -9,30 +9,31 @@ j        = "oe"
 q        = "shortHPC4DS" # or shortCPUQ
 l = "walltime=10:00,select={select}:ncpus={ncpus}:mpiprocs={mpiprocs}:ompthreads={ompthreads}:mem=32gb,place={place}"
 
-[pbs.product] #the pbs lines that we want to test with multiple options 
-select    = [1, 2, 4, 8]  # PBS chunks
-mpiprocs      = [16] 
-ompthreads = [1] # TODO for hybrid runs: determine this with scalability analysis on one node only, then fix it for rest of runs.
-place = ["scatter" , "pack"] #, "pack:excl", "scatter:excl"
+[pbs.product] #the pbs lines that we want to test with multiple options
+select    = [2]  # PBS chunks
+mpiprocs      = [2]
+ompthreads = [2] # TODO for hybrid runs: determine this with scalability analysis on one node only, then fix it for rest of runs.
+place = ["scatter" ] #, "pack", "pack:excl", "scatter:excl"
 
 [pbs.derive]
 ncpus = "mpiprocs * ompthreads"
 np    = "select * mpiprocs"          # total MPI ranks, used in mpirun -np
 
-[init]              
+[init]
 commands = [
-    "cd $ROOT", # goes to the project root directory, so that the algorithm paths resolve correctly 
-    "set -euo pipefail", # flags that make bash exit for certain errors instead of silently continuing. TODO: check if interferes with module load 
+    "cd $ROOT", # goes to the project root directory, so that the algorithm paths resolve correctly
+    "set -euo pipefail", # flags that make bash exit for certain errors instead of silently continuing. 
     "module purge", # avoid module conflicts
     "MODULES_VERBOSITY=concise module load OpenMPI/4.1.6-GCC-13.2.0", # concise verbosity only shows errors so succesful module load does not mess with output
+    "export OMP_DISPLAY_AFFINITY=TRUE",
     "echo 'algo\titems\tunique\tlgK\twarmup\tmeasure\tC\testimate\tt_update_mean\tt_update_stdv\tt_merge_mean\tt_merge_stdv\tt_estimate_mean\tt_estimate_stdv\tt_total_mean\tt_total_stdv'"
 ]
 
 [mpirun.product] # expanded inside each job
-algo            = ["parallel"] #,"hybrid"
-lg_n_items      = [10, 11]
+algo            = ["hybrid"] #,"hybrid"
+lg_n_items      = [10]
 lg_unique_items = [9]                # TODO: could be a fraction of n_items
-lg_k            = [10, 12]
+lg_k            = [10]
 warmup_reps     = [2]
 reps            = [10]
 
@@ -41,8 +42,13 @@ n_items      = "2 ** lg_n_items"     # assumption: lg_* means log2; adjust if no
 unique_items = "2 ** lg_unique_items"
 
 [mpirun]
-command = """mpirun -np {np} --report-bindings -x OMP_DISPLAY_AFFINITY {bin_dir}/{algo}/{algo} {n_items} {unique_items} {lg_k} {warmup_reps} {reps}"""
+command = """mpirun \
+    -np {np} \
+    --bind-to core \
+    --map-by ppr:{mpiprocs}:node:PE={ompthreads} \
+    --report-bindings \
+    -x OMP_PROC_BIND=close \
+    -x OMP_PLACES=cores \
+    -x OMP_DISPLAY_AFFINITY \
+    {bin_dir}/{algo}/{algo} {n_items} {unique_items} {lg_k} {warmup_reps} {reps}"""
 # report bindings and display affinity are used to check the allocation by pbs
-
-# TODO: could add these to mpirun --map-by ppr:{mpiprocs}:node:PE={ompthreads} --bind-to core
-# TODO: check that openmp does not need OMPTHREADS variable passed
