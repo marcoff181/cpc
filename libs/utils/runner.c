@@ -7,7 +7,14 @@
 #include <stdlib.h>
 
 int run(int argc, char **argv, RunFn run_once) {
-  MPI_Init(&argc, &argv);
+  // check mpi thread support, funneled means only thread 0 makes mpi calls
+  int provided;
+  MPI_Init_thread(&argc, &argv, MPI_THREAD_FUNNELED, &provided);
+  if (provided < MPI_THREAD_FUNNELED) {
+    fprintf(stderr, "MPI lacks MPI_THREAD_FUNNELED support\n");
+    MPI_Abort(MPI_COMM_WORLD, 1);
+  }
+
   fm85Init();
 
   int world_size, rank;
@@ -23,8 +30,7 @@ int run(int argc, char **argv, RunFn run_once) {
     MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
   }
 
-  // const int omp_threads = omp_get_max_threads();
-  const int omp_threads = 1;
+  const int omp_threads = omp_get_max_threads();
 
   // One Stats per phase, in the same order as the fields of Timings
   // (update, merge, estimate, total), which is also the order of TSV_HEADER.
